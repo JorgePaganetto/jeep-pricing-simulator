@@ -342,7 +342,7 @@ def detail_table(gc25, gc26_rows, k25, k26):
     mix26 = [f"{v/tv26*100:.0f}%" if tv26>0 else "–" for v in v26_l[:-1]] + ["100%"]
 
     n = len(trims)
-    row_bg = [["#1a1a1a" if i%2==0 else "#222222"]*n for _ in range(11)]
+    row_bg = [["#1a1a1a" if i%2==0 else "#222222" for i in range(n)] for _ in range(11)]
     for col in row_bg: col[-1] = "#0d0d0d"
 
     fig = go.Figure(data=[go.Table(
