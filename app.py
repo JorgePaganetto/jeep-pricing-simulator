@@ -1,6 +1,6 @@
 """
 Jeep Grand Cherokee — CY26 Price Positioning Simulator
-Streamlit app · deploy en Streamlit Cloud
+Per-trim price & volume controls · Streamlit Cloud
 """
 
 import streamlit as st
@@ -19,63 +19,89 @@ st.set_page_config(
 # ─── ESTILOS ──────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-  /* Fondo oscuro general */
   .stApp { background-color: #0d0d0d; color: #e8e8e8; }
-  [data-testid="stSidebar"] { background-color: #111111; border-right: 1px solid #2a2a2a; }
+  [data-testid="stSidebar"] {
+    background-color: #0f0f0f;
+    border-right: 1px solid #1e1e1e;
+  }
   [data-testid="stSidebar"] * { color: #e8e8e8 !important; }
 
-  /* Sliders */
-  .stSlider > label { color: #F0B429 !important; font-weight: 600 !important; }
-  .stSlider [data-baseweb="slider"] { padding: 4px 0; }
-
-  /* KPI cards */
+  .trim-header {
+    border-left: 3px solid #E31837;
+    border-radius: 0 6px 6px 0;
+    padding: 5px 10px;
+    margin: 14px 0 4px 0;
+    font-family: Arial;
+    font-weight: 700;
+    font-size: 0.88em;
+    letter-spacing: 0.5px;
+    background: #1a1a1a;
+  }
+  .ref-text {
+    color: #555 !important;
+    font-size: 0.70em !important;
+    font-family: Arial !important;
+    margin: 1px 0 1px 2px;
+  }
   .kpi-card {
     background: #161616;
     border: 1px solid #2a2a2a;
     border-radius: 10px;
-    padding: 16px 20px;
+    padding: 14px 18px;
     text-align: center;
-    height: 100%;
   }
-  .kpi-label { color: #666; font-size: 0.72em; text-transform: uppercase;
+  .kpi-label { color: #555; font-size: 0.68em; text-transform: uppercase;
                 letter-spacing: 1.5px; margin-bottom: 4px; }
-  .kpi-value { font-size: 1.6em; font-weight: 700; line-height: 1.1; }
-  .kpi-delta { font-size: 0.82em; color: #888; margin-top: 4px; }
-  .kpi-up   { color: #4ade80; }
-  .kpi-down { color: #f87171; }
-  .kpi-hero { border: 1px solid #E31837 !important; background: #1a0505 !important; }
-
-  /* Divider */
-  hr { border-color: #2a2a2a !important; }
-
-  /* Hide Streamlit branding */
+  .kpi-value { font-size: 1.5em; font-weight: 700; line-height: 1.1; }
+  .kpi-delta { font-size: 0.78em; color: #555; margin-top: 3px; }
+  .kpi-up    { color: #4ade80; }
+  .kpi-down  { color: #f87171; }
+  .kpi-hero  { border-color: #E3183755 !important; background: #1a0505 !important; }
+  .section-title {
+    color: #555; font-size: 0.72em; text-transform: uppercase;
+    letter-spacing: 2px; margin: 16px 0 4px 0; font-family: Arial;
+  }
   footer { display: none; }
   #MainMenu { display: none; }
 </style>
 """, unsafe_allow_html=True)
 
 # ─── CONSTANTES ───────────────────────────────────────────────────────────────
-AED_USD     = 3.6725
-DARK_BG     = "#0d0d0d"
-PANEL_BG    = "#161616"
-GRID_CLR    = "#2a2a2a"
-TEXT_CLR    = "#e8e8e8"
-JEEP_RED    = "#E31837"
-JEEP_GREY   = "#8c8c8c"
-GOLD        = "#F0B429"
+AED_USD  = 3.6725
+DARK_BG  = "#0d0d0d"
+PANEL_BG = "#161616"
+GRID_CLR = "#2a2a2a"
+TEXT_CLR = "#e8e8e8"
+JEEP_RED = "#E31837"
+JEEP_GREY= "#8c8c8c"
+GOLD     = "#F0B429"
 
 BRAND_COLORS = {
-    "LC Prado":    "#F0B429",
-    "Highlander":  "#60A5FA",
-    "Everest":     "#34D399",
-    "CX-90":       "#A78BFA",
-    "Teramont":    "#FB923C",
-    "Pathfinder":  "#F472B6",
-    "GC 2025":     JEEP_GREY,
-    "GC 2026":     JEEP_RED,
+    "LC Prado":   "#F0B429",
+    "Highlander": "#60A5FA",
+    "Everest":    "#34D399",
+    "CX-90":      "#A78BFA",
+    "Teramont":   "#FB923C",
+    "Pathfinder": "#F472B6",
 }
 
-# ─── DATOS BASE ───────────────────────────────────────────────────────────────
+TRIM_COLORS = {
+    "LAREDO":           "#60A5FA",
+    "LIMITED PLUS":     "#34D399",
+    "LIMITED PLUS 7S":  "#A78BFA",
+    "OVERLAND":         "#FB923C",
+    "SUMMIT":           "#F0B429",
+}
+
+# ─── DATOS BASE CY25 ──────────────────────────────────────────────────────────
+GC25_TRIMS = [
+    ("LAREDO",            189_999,   140,     3_000),
+    ("LIMITED PLUS",      239_999,   490,     4_700),
+    ("LIMITED PLUS 7S",   249_999,   210,     5_100),
+    ("OVERLAND",          279_999,   350,     6_100),
+    ("SUMMIT",            334_999,   210,     8_000),
+]
+
 COMPETITORS = [
     ("LC Prado",   "TXR",            199_900,  900),
     ("LC Prado",   "GXR",            219_900, 1800),
@@ -100,96 +126,101 @@ COMPETITORS = [
     ("Pathfinder", "SL",             327_000,  170),
 ]
 
-GC25_TRIMS = [
-    ("LAREDO",          189_999,  140,  3_000),
-    ("LIMITED PLUS",    239_999,  490,  4_700),
-    ("LIMITED PLUS 7S", 249_999,  210,  5_100),
-    ("OVERLAND",        279_999,  350,  6_100),
-    ("SUMMIT",          334_999,  210,  8_000),
-]
+# ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-# ─── CÁLCULOS ─────────────────────────────────────────────────────────────────
 @st.cache_data
 def get_base_data():
     gc25 = pd.DataFrame(GC25_TRIMS, columns=["trim","price","volume","margin_usd"])
-    gc25["brand"] = "GC 2025"
-    gc25["mass_profit"] = gc25["volume"] * gc25["margin_usd"]
     comp = pd.DataFrame(COMPETITORS, columns=["brand","trim","price","volume"])
     return gc25, comp
 
 
-def kpis(df):
-    v = df["volume"].sum()
+def wavg(vals, weights):
+    w = np.array(weights, dtype=float)
+    if w.sum() == 0: return 0.0
+    return float(np.dot(vals, w) / w.sum())
+
+
+def agg_kpis(prices, volumes, margins):
     return {
-        "avg_price": (df["price"] * df["volume"]).sum() / v,
-        "total_vol":  v,
-        "avg_margin": (df["margin_usd"] * df["volume"]).sum() / v,
-        "mass_profit": (df["volume"] * df["margin_usd"]).sum(),
+        "avg_price":   wavg(prices, volumes),
+        "total_vol":   sum(volumes),
+        "avg_margin":  wavg(margins, volumes),
+        "mass_profit": sum(v * m for v, m in zip(volumes, margins)),
     }
 
 
-def calc_gc26(new_price_aed, new_volume, passthrough, gc25_df, k25):
-    ratio_p = new_price_aed / k25["avg_price"]
-    ratio_v = new_volume    / k25["total_vol"]
-    df = gc25_df.copy()
-    df["brand"]      = "GC 2026"
-    df["price"]      = (gc25_df["price"]  * ratio_p).round(0).astype(int)
-    df["volume"]     = (gc25_df["volume"] * ratio_v).round(0).astype(int)
-    delta_usd        = (df["price"] - gc25_df["price"]) / AED_USD
-    df["margin_usd"] = (gc25_df["margin_usd"] + delta_usd * passthrough / 100).round(0).astype(int)
-    df["mass_profit"] = df["volume"] * df["margin_usd"]
-    return df
+def margin_26(p26, p25, m25, passthrough):
+    return m25 + (p26 - p25) / AED_USD * passthrough / 100
 
 
-# ─── GRÁFICOS ─────────────────────────────────────────────────────────────────
+def delta_html(new, old):
+    if old == 0: return ""
+    p = (new - old) / old * 100
+    cls   = "kpi-up" if p >= 0 else "kpi-down"
+    arrow = "▲" if p >= 0 else "▼"
+    sign  = "+" if p >= 0 else ""
+    return f"<span class='{cls}'>{arrow} {sign}{p:.0f}%</span> vs CY25"
 
-def bubble_chart(gc25, gc26, comp):
-    brand_x = {
-        "Everest": 1, "CX-90": 2, "Highlander": 3, "Teramont": 4,
-        "LC Prado": 5, "Pathfinder": 6, "GC 2025": 7, "GC 2026": 8,
-    }
+
+# ─── CHARTS ───────────────────────────────────────────────────────────────────
+
+def bubble_chart(gc25, gc26_rows, comp):
+    brand_x = {"Everest":1,"CX-90":2,"Highlander":3,"Teramont":4,
+                "LC Prado":5,"Pathfinder":6}
     fig = go.Figure()
 
-    # Competidores
+    # Competitors
     for brand, grp in comp.groupby("brand"):
         fig.add_trace(go.Scatter(
-            x=[brand_x[brand]] * len(grp), y=grp["price"],
+            x=[brand_x[brand]]*len(grp), y=grp["price"],
             mode="markers", name=brand,
-            marker=dict(size=np.sqrt(grp["volume"]) * 1.8, color=BRAND_COLORS[brand],
-                        opacity=0.80, sizemode="diameter",
-                        line=dict(width=1, color="rgba(255,255,255,0.15)")),
+            marker=dict(size=np.sqrt(grp["volume"])*1.8, color=BRAND_COLORS[brand],
+                        opacity=0.72, sizemode="diameter",
+                        line=dict(width=1, color="rgba(255,255,255,0.10)")),
             text=[f"<b>{brand}</b> · {r.trim}<br>AED {r.price:,.0f} · {r.volume:,} u"
                   for _, r in grp.iterrows()],
             hoverinfo="text", legendgroup=brand,
         ))
 
-    # GC 2025
-    fig.add_trace(go.Scatter(
-        x=[7]*len(gc25), y=gc25["price"], mode="markers", name="GC 2025",
-        marker=dict(size=np.sqrt(gc25["volume"]) * 1.8, color=JEEP_GREY,
-                    opacity=0.85, sizemode="diameter",
-                    line=dict(width=2, color="white")),
-        text=[f"<b>GC 2025</b> · {r.trim}<br>AED {r.price:,.0f} · {r.volume} u · Margin USD {r.margin_usd:,}"
-              for _, r in gc25.iterrows()],
-        hoverinfo="text",
-    ))
+    # GC 2025 per trim
+    for _, r in gc25.iterrows():
+        fig.add_trace(go.Scatter(
+            x=[7], y=[r.price], mode="markers",
+            showlegend=False, legendgroup="GC25",
+            marker=dict(size=max(np.sqrt(r.volume)*1.8, 8), color=JEEP_GREY,
+                        opacity=0.80, sizemode="diameter",
+                        line=dict(width=2, color="white")),
+            text=[f"<b>GC 2025 · {r.trim}</b><br>"
+                  f"AED {r.price:,.0f} · {r.volume} u<br>Margin USD {r.margin_usd:,}"],
+            hoverinfo="text",
+        ))
 
-    # GC 2026
-    fig.add_trace(go.Scatter(
-        x=[8]*len(gc26), y=gc26["price"], mode="markers", name="GC 2026",
-        marker=dict(size=np.sqrt(gc26["volume"]) * 1.8, color=JEEP_RED,
-                    opacity=0.95, sizemode="diameter",
-                    line=dict(width=2.5, color="white")),
-        text=[f"<b>GC 2026</b> · {r.trim}<br>AED {r.price:,.0f} · {r.volume} u · Margin USD {r.margin_usd:,}"
-              for _, r in gc26.iterrows()],
-        hoverinfo="text",
-    ))
+    # GC 2026 per trim
+    for trim, p26, v26, m26 in gc26_rows:
+        fig.add_trace(go.Scatter(
+            x=[8], y=[p26], mode="markers",
+            showlegend=False, legendgroup="GC26",
+            marker=dict(size=max(np.sqrt(v26)*1.8, 8),
+                        color=TRIM_COLORS.get(trim, JEEP_RED),
+                        opacity=0.95, sizemode="diameter",
+                        line=dict(width=2.5, color="white")),
+            text=[f"<b>GC 2026 · {trim}</b><br>"
+                  f"AED {p26:,.0f} · {v26} u<br>Margin USD {m26:,.0f}"],
+            hoverinfo="text",
+        ))
 
-    labels = ["", "Everest", "CX-90", "Highlander", "Teramont",
-              "LC Prado", "Pathfinder", "GC 2025", "GC 2026"]
-    avg25 = (gc25["price"] * gc25["volume"]).sum() / gc25["volume"].sum()
-    avg26 = (gc26["price"] * gc26["volume"]).sum() / gc26["volume"].sum()
+    # Legend anchors
+    fig.add_trace(go.Scatter(x=[7], y=[None], mode="markers", name="GC 2025",
+                             marker=dict(size=12, color=JEEP_GREY, line=dict(width=2,color="white")),
+                             legendgroup="GC25", showlegend=True))
+    fig.add_trace(go.Scatter(x=[8], y=[None], mode="markers", name="GC 2026",
+                             marker=dict(size=12, color=JEEP_RED, line=dict(width=2,color="white")),
+                             legendgroup="GC26", showlegend=True))
 
+    # Average lines
+    avg25 = wavg(gc25["price"].tolist(), gc25["volume"].tolist())
+    avg26 = wavg([r[1] for r in gc26_rows], [r[2] for r in gc26_rows])
     fig.add_hline(y=avg25, line=dict(color=JEEP_GREY, dash="dot", width=1.2),
                   annotation=dict(text=f"CY25 avg  AED {avg25:,.0f}",
                                   font=dict(color=JEEP_GREY, size=10), bgcolor=DARK_BG, x=1))
@@ -197,60 +228,94 @@ def bubble_chart(gc25, gc26, comp):
                   annotation=dict(text=f"CY26 avg  AED {avg26:,.0f}",
                                   font=dict(color=JEEP_RED,  size=10), bgcolor=DARK_BG, x=0.85))
 
+    xlabels = ["", "Everest","CX-90","Highlander","Teramont","LC Prado","Pathfinder","GC 2025","GC 2026"]
     fig.update_layout(
         title=dict(text="E-SUV MSRP per Grade · UAE Market · bubble size = volume",
                    font=dict(color=TEXT_CLR, size=15), x=0.5, xanchor="center"),
-        plot_bgcolor=PANEL_BG, paper_bgcolor=DARK_BG,
-        font=dict(color=TEXT_CLR, family="Arial"),
-        xaxis=dict(ticktext=labels, tickvals=list(range(len(labels))),
+        plot_bgcolor=PANEL_BG, paper_bgcolor=DARK_BG, font=dict(color=TEXT_CLR, family="Arial"),
+        xaxis=dict(ticktext=xlabels, tickvals=list(range(len(xlabels))),
                    range=[0.3, 8.7], showgrid=False, zeroline=False, tickfont=dict(size=12)),
         yaxis=dict(title="MSRP (AED)", tickformat="AED ,.0f",
-                   gridcolor=GRID_CLR, zeroline=False, range=[120_000, 380_000]),
+                   gridcolor=GRID_CLR, zeroline=False, range=[120_000, 390_000]),
         legend=dict(bgcolor="rgba(22,22,22,0.9)", bordercolor=GRID_CLR, borderwidth=1,
                     orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5),
-        height=520, margin=dict(l=70, r=30, t=60, b=100), hovermode="closest",
+        height=530, margin=dict(l=70, r=30, t=60, b=100), hovermode="closest",
     )
     return fig
 
 
-def kpi_bar_chart(k25, k26):
+def trim_bar_chart(gc25, gc26_rows):
+    trims   = [r[0] for r in gc26_rows]
+    p25 = gc25["price"].tolist();   p26 = [r[1] for r in gc26_rows]
+    v25 = gc25["volume"].tolist();  v26 = [r[2] for r in gc26_rows]
+    m25 = gc25["margin_usd"].tolist()
+    mp25 = [v*m/1000 for v,m in zip(v25,m25)]
+    mp26 = [v*m[3]/1000 for v,m in zip(v26,gc26_rows)]
+
     fig = make_subplots(rows=1, cols=3,
-                        subplot_titles=["Volume (units)", "Avg Unit Margin (USD)", "Mass Profit (USD M)"],
+                        subplot_titles=["MSRP (AED)","Volume (units)","Mass Profit (USD k)"],
+                        horizontal_spacing=0.08)
+
+    for col, (y25, y26, fmt) in enumerate([
+        (p25, p26, "AED {:,.0f}"),
+        (v25, v26, "{:,.0f} u"),
+        (mp25, mp26, "USD {:.0f}k"),
+    ], 1):
+        fig.add_trace(go.Bar(name="CY25", x=trims, y=y25, marker_color=JEEP_GREY,
+                             text=[fmt.format(v) for v in y25], textposition="outside",
+                             textfont=dict(size=8, color=JEEP_GREY),
+                             showlegend=(col==1), legendgroup="CY25", width=0.35,
+                             ), row=1, col=col)
+        fig.add_trace(go.Bar(name="CY26", x=trims, y=y26,
+                             marker_color=[TRIM_COLORS.get(t, JEEP_RED) for t in trims],
+                             text=[fmt.format(v) for v in y26], textposition="outside",
+                             textfont=dict(size=8, color=TEXT_CLR),
+                             showlegend=(col==1), legendgroup="CY26", width=0.35,
+                             ), row=1, col=col)
+
+    fig.update_layout(
+        title=dict(text="Per-Trim · CY25 vs CY26",
+                   font=dict(color=TEXT_CLR, size=14), x=0.5, xanchor="center"),
+        plot_bgcolor=PANEL_BG, paper_bgcolor=DARK_BG, font=dict(color=TEXT_CLR, family="Arial"),
+        barmode="group", bargroupgap=0.15,
+        legend=dict(bgcolor="rgba(22,22,22,0.9)", bordercolor=GRID_CLR, borderwidth=1,
+                    orientation="h", yanchor="bottom", y=-0.35, xanchor="center", x=0.5),
+        height=380, margin=dict(l=50, r=30, t=60, b=110),
+    )
+    for a in ["xaxis","xaxis2","xaxis3"]:
+        fig.update_layout(**{a: dict(showgrid=False, zeroline=False, tickfont=dict(size=8))})
+    for a in ["yaxis","yaxis2","yaxis3"]:
+        fig.update_layout(**{a: dict(gridcolor=GRID_CLR, zeroline=False)})
+    return fig
+
+
+def agg_bar_chart(k25, k26):
+    fig = make_subplots(rows=1, cols=3,
+                        subplot_titles=["Volume (units)","Avg Unit Margin (USD)","Mass Profit (USD M)"],
                         horizontal_spacing=0.12)
-
-    def pct(new, old): return (new - old) / old * 100 if old else 0
-
     datasets = [
-        (k25["total_vol"],              k26["total_vol"],              "{:,.0f}",     1),
-        (k25["avg_margin"],             k26["avg_margin"],             "USD {:,.0f}", 2),
-        (k25["mass_profit"] / 1e6,      k26["mass_profit"] / 1e6,      "USD {:.2f}M", 3),
+        (k25["total_vol"],        k26["total_vol"],        "{:,.0f}",     1),
+        (k25["avg_margin"],       k26["avg_margin"],       "USD {:,.0f}", 2),
+        (k25["mass_profit"]/1e6,  k26["mass_profit"]/1e6,  "USD {:.2f}M", 3),
     ]
-
     for i, (v25, v26, fmt, col) in enumerate(datasets):
-        p = pct(v26, v25)
+        p = (v26-v25)/v25*100 if v25 else 0
         arrow = "▲" if p >= 0 else "▼"
         clr   = "#4ade80" if p >= 0 else "#f87171"
-
-        for name, val, color, show in [("CY25", v25, JEEP_GREY, i==0), ("CY26", v26, JEEP_RED, i==0)]:
-            fig.add_trace(go.Bar(
-                name=name, x=[name], y=[val],
-                marker_color=color,
-                text=[fmt.format(val)], textposition="outside",
-                textfont=dict(size=11, color=TEXT_CLR),
-                showlegend=show, legendgroup=name, width=0.38,
-            ), row=1, col=col)
-
-        max_v = max(v25, v26)
+        for name, val, color, show in [("CY25",v25,JEEP_GREY,i==0),("CY26",v26,JEEP_RED,i==0)]:
+            fig.add_trace(go.Bar(name=name, x=[name], y=[val], marker_color=color,
+                                 text=[fmt.format(val)], textposition="outside",
+                                 textfont=dict(size=11, color=TEXT_CLR),
+                                 showlegend=show, legendgroup=name, width=0.38,
+                                 ), row=1, col=col)
         fig.add_annotation(
             xref=f"x{col if col>1 else ''}", yref=f"y{col if col>1 else ''}",
-            x="CY26", y=max_v * 1.22,
+            x="CY26", y=max(v25,v26)*1.22,
             text=f"<b>{arrow} {abs(p):.0f}%</b>",
             showarrow=False, font=dict(size=14, color=clr),
         )
-
     fig.update_layout(
-        plot_bgcolor=PANEL_BG, paper_bgcolor=DARK_BG,
-        font=dict(color=TEXT_CLR, family="Arial"),
+        plot_bgcolor=PANEL_BG, paper_bgcolor=DARK_BG, font=dict(color=TEXT_CLR, family="Arial"),
         barmode="group", bargroupgap=0.2,
         legend=dict(bgcolor="rgba(22,22,22,0.9)", bordercolor=GRID_CLR, borderwidth=1,
                     orientation="h", yanchor="bottom", y=-0.3, xanchor="center", x=0.5),
@@ -261,43 +326,37 @@ def kpi_bar_chart(k25, k26):
     return fig
 
 
-def trim_table(gc25, gc26, k25, k26):
-    trims   = list(gc25["trim"]) + ["⎯ TOTAL / AVG"]
-    p25_l   = list(gc25["price"])         + [int(k25["avg_price"])]
-    p26_l   = list(gc26["price"])         + [int(k26["avg_price"])]
-    v25_l   = list(gc25["volume"])        + [int(k25["total_vol"])]
-    v26_l   = list(gc26["volume"])        + [int(k26["total_vol"])]
-    m25_l   = list(gc25["margin_usd"])    + [int(k25["avg_margin"])]
-    m26_l   = list(gc26["margin_usd"])    + [int(k26["avg_margin"])]
-    mp25_l  = list(gc25["mass_profit"])   + [int(k25["mass_profit"])]
-    mp26_l  = list(gc26["mass_profit"])   + [int(k26["mass_profit"])]
+def detail_table(gc25, gc26_rows, k25, k26):
+    trims  = [r[0] for r in gc26_rows] + ["⎯ TOTAL / AVG"]
+    p25_l  = list(gc25["price"])        + [int(k25["avg_price"])]
+    p26_l  = [r[1] for r in gc26_rows]  + [int(k26["avg_price"])]
+    v25_l  = list(gc25["volume"])       + [int(k25["total_vol"])]
+    v26_l  = [r[2] for r in gc26_rows]  + [int(k26["total_vol"])]
+    m25_l  = list(gc25["margin_usd"])   + [int(k25["avg_margin"])]
+    m26_l  = [int(r[3]) for r in gc26_rows] + [int(k26["avg_margin"])]
+    mp25_l = [v*m for v,m in zip(v25_l[:-1], m25_l[:-1])] + [int(k25["mass_profit"])]
+    mp26_l = [v*m for v,m in zip(v26_l[:-1], m26_l[:-1])] + [int(k26["mass_profit"])]
+
+    tv25 = k25["total_vol"]; tv26 = k26["total_vol"]
+    mix25 = [f"{v/tv25*100:.0f}%" if tv25>0 else "–" for v in v25_l[:-1]] + ["100%"]
+    mix26 = [f"{v/tv26*100:.0f}%" if tv26>0 else "–" for v in v26_l[:-1]] + ["100%"]
 
     n = len(trims)
-    row_bg = [["#1a1a1a" if i%2==0 else "#222222"]*n for _ in range(9)]
+    row_bg = [["#1a1a1a" if i%2==0 else "#222222"]*n for _ in range(11)]
     for col in row_bg: col[-1] = "#0d0d0d"
 
-    def delta_cell(new, old):
-        if old == 0: return "–"
-        p = (new - old) / old * 100
-        s = "+" if p >= 0 else ""
-        return f"{s}{p:.0f}%"
-
-    delta_p  = [delta_cell(p26_l[i], p25_l[i]) for i in range(n)]
-    delta_v  = [delta_cell(v26_l[i], v25_l[i]) for i in range(n)]
-    delta_mp = [delta_cell(mp26_l[i], mp25_l[i]) for i in range(n)]
-
     fig = go.Figure(data=[go.Table(
-        columnwidth=[130, 100, 100, 60, 75, 70, 95, 95, 90],
+        columnwidth=[120, 92, 92, 52, 68, 52, 68, 80, 80, 82, 82],
         header=dict(
             values=["<b>TRIM</b>",
-                    "<b>MSRP 25</b>", "<b>MSRP 26</b>",
-                    "<b>Vol 25</b>",  "<b>Vol 26</b>",  "<b>Δ Vol</b>",
+                    "<b>MSRP 25</b>","<b>MSRP 26</b>",
+                    "<b>Mix 25</b>","<b>Vol 25</b>","<b>Mix 26</b>","<b>Vol 26</b>",
                     "<b>Margin 25</b>","<b>Margin 26</b>",
-                    "<b>Δ Mass Profit</b>"],
-            fill_color="#111111",
+                    "<b>MassProfit 25</b>","<b>MassProfit 26</b>"],
+            fill_color="#111",
             font=dict(color=[TEXT_CLR, JEEP_GREY, JEEP_RED,
-                              JEEP_GREY, JEEP_RED, GOLD,
-                              JEEP_GREY, JEEP_RED, GOLD], size=11),
+                              JEEP_GREY, JEEP_GREY, JEEP_RED, JEEP_RED,
+                              JEEP_GREY, JEEP_RED, JEEP_GREY, JEEP_RED], size=10),
             align="center", height=30,
         ),
         cells=dict(
@@ -305,157 +364,150 @@ def trim_table(gc25, gc26, k25, k26):
                 trims,
                 [f"AED {v:,.0f}" for v in p25_l],
                 [f"AED {v:,.0f}" for v in p26_l],
-                [f"{v:,}" for v in v25_l],
-                [f"{v:,}" for v in v26_l],
-                delta_v,
+                mix25, [f"{v:,}" for v in v25_l],
+                mix26, [f"{v:,}" for v in v26_l],
                 [f"USD {v:,}" for v in m25_l],
                 [f"USD {v:,}" for v in m26_l],
-                delta_mp,
+                [f"USD {v/1000:.1f}k" for v in mp25_l],
+                [f"USD {v/1000:.1f}k" for v in mp26_l],
             ],
             fill_color=row_bg,
-            font=dict(
-                color=[TEXT_CLR, JEEP_GREY, JEEP_RED, JEEP_GREY, JEEP_RED, GOLD,
-                       JEEP_GREY, JEEP_RED, GOLD],
-                size=11,
-            ),
-            align=["left"] + ["center"]*8,
-            height=27,
+            font=dict(color=[TEXT_CLR, JEEP_GREY, JEEP_RED,
+                              JEEP_GREY, JEEP_GREY, JEEP_RED, JEEP_RED,
+                              JEEP_GREY, JEEP_RED, JEEP_GREY, JEEP_RED], size=10),
+            align=["left"]+["center"]*10, height=27,
         ),
     )])
     fig.update_layout(
         paper_bgcolor=DARK_BG, font=dict(color=TEXT_CLR, family="Arial"),
-        margin=dict(l=0, r=0, t=0, b=0),
-        height=n * 29 + 60,
+        margin=dict(l=0, r=0, t=0, b=0), height=n*29+65,
     )
     return fig
 
 
-# ─── UI PRINCIPAL ─────────────────────────────────────────────────────────────
+# ─── MAIN ─────────────────────────────────────────────────────────────────────
 
 def main():
     gc25_df, comp_df = get_base_data()
-    k25 = kpis(gc25_df)
+    k25 = agg_kpis(gc25_df["price"].tolist(),
+                   gc25_df["volume"].tolist(),
+                   gc25_df["margin_usd"].tolist())
 
-    # ── Sidebar: controles ──
+    # ── SIDEBAR ───────────────────────────────────────────────────────────────
     with st.sidebar:
         st.markdown(f"""
-        <div style='text-align:center; padding:10px 0 20px'>
-          <span style='font-size:2em'>🏔️</span><br>
-          <span style='color:{JEEP_RED}; font-size:1.1em; font-weight:700'>Grand Cherokee</span><br>
-          <span style='color:#666; font-size:0.8em'>CY26 Pricing Simulator</span>
-        </div>
-        """, unsafe_allow_html=True)
+        <div style='text-align:center;padding:10px 0 14px'>
+          <span style='font-size:1.8em'>🏔️</span><br>
+          <span style='color:{JEEP_RED};font-size:1.0em;font-weight:700'>Grand Cherokee CY26</span><br>
+          <span style='color:#444;font-size:0.75em'>Price Positioning Simulator</span>
+        </div>""", unsafe_allow_html=True)
 
-        st.markdown(f"<span style='color:{GOLD}; font-weight:600'>💰 Avg MSRP CY26 (AED)</span>",
+        # Passthrough global
+        st.markdown("<div class='section-title'>⚙️ Price → Margin Passthrough</div>",
                     unsafe_allow_html=True)
-        st.caption(f"Ref CY25: AED {k25['avg_price']:,.0f}")
-        new_price = st.slider("avg_price", min_value=180_000, max_value=340_000,
-                              value=int(k25["avg_price"]), step=1_000,
-                              format="AED %d", label_visibility="collapsed")
-
+        passthrough = st.slider("passthrough", 0, 100, 100, 5, format="%d%%",
+                                label_visibility="collapsed",
+                                help="% del Δprecio vs CY25 que va a margen unitario")
         st.markdown("---")
-
-        st.markdown(f"<span style='color:{GOLD}; font-weight:600'>📦 Total Volume CY26 (units)</span>",
+        st.markdown("<div class='section-title'>🎚️ Per-Trim · CY26 Controls</div>",
                     unsafe_allow_html=True)
-        st.caption(f"Ref CY25: {k25['total_vol']:,} u")
-        new_volume = st.slider("volume", min_value=500, max_value=5_000,
-                               value=int(k25["total_vol"]), step=50,
-                               format="%d u", label_visibility="collapsed")
 
-        st.markdown("---")
+        gc26_rows = []
+        for _, row in gc25_df.iterrows():
+            trim = row["trim"]
+            p25  = int(row["price"])
+            v25  = int(row["volume"])
+            m25  = row["margin_usd"]
+            clr  = TRIM_COLORS.get(trim, JEEP_RED)
 
-        st.markdown(f"<span style='color:{GOLD}; font-weight:600'>📊 Price → Margin Passthrough (%)</span>",
-                    unsafe_allow_html=True)
-        st.caption("Qué % del Δ precio va a margen unitario")
-        passthrough = st.slider("passthrough", min_value=0, max_value=100,
-                                value=100, step=5, format="%d%%",
-                                label_visibility="collapsed")
+            st.markdown(
+                f"<div class='trim-header' style='border-color:{clr}'>"
+                f"<span style='color:{clr}'>{trim}</span></div>",
+                unsafe_allow_html=True)
 
-        st.markdown("---")
-        st.markdown(f"""
-        <div style='color:#444; font-size:0.72em; line-height:1.5'>
-          Los precios de los trims se escalan proporcionalmente al cambio de precio medio.<br>
-          El volumen mantiene el mismo mix % que CY25.
-        </div>
-        """, unsafe_allow_html=True)
+            # Price slider
+            st.markdown(
+                f"<div class='ref-text'>MSRP &nbsp;·&nbsp; "
+                f"<span style='color:{JEEP_GREY}'>CY25: AED {p25:,}</span></div>",
+                unsafe_allow_html=True)
+            p26 = st.slider(f"p_{trim}", 150_000, 400_000, p25, 1_000,
+                            format="AED %d", label_visibility="collapsed")
 
-    # ── Calcular escenario ──
-    gc26_df = calc_gc26(new_price, new_volume, passthrough, gc25_df, k25)
-    k26 = kpis(gc26_df)
+            # Volume slider
+            st.markdown(
+                f"<div class='ref-text'>Volume &nbsp;·&nbsp; "
+                f"<span style='color:{JEEP_GREY}'>CY25: {v25} u</span></div>",
+                unsafe_allow_html=True)
+            v26 = st.slider(f"v_{trim}", 0, 1_500, v25, 10,
+                            format="%d u", label_visibility="collapsed")
 
-    # ── Header ──
+            m26 = margin_26(p26, p25, m25, passthrough)
+            gc26_rows.append((trim, p26, v26, m26))
+
+    # ── CALCULAR KPIs CY26 ────────────────────────────────────────────────────
+    k26 = agg_kpis(
+        [r[1] for r in gc26_rows],
+        [r[2] for r in gc26_rows],
+        [r[3] for r in gc26_rows],
+    )
+
+    # ── HEADER ────────────────────────────────────────────────────────────────
     st.markdown(f"""
     <div style='padding:10px 0 4px'>
-      <span style='color:{JEEP_RED}; font-size:1.6em; font-weight:700'>
+      <span style='color:{JEEP_RED};font-size:1.5em;font-weight:700'>
         Jeep Grand Cherokee · CY26 Price Positioning
       </span><br>
-      <span style='color:#555; font-size:0.85em'>
-        UAE Market · Competitive Bubble Chart &amp; Scenario Analysis
+      <span style='color:#444;font-size:0.80em'>
+        UAE Market · Adjust each trim independently in the sidebar
       </span>
-    </div>
-    """, unsafe_allow_html=True)
+    </div>""", unsafe_allow_html=True)
 
-    # ── KPI Cards ──
-    def delta_html(new, old, fmt="{:.0f}"):
-        if old == 0: return ""
-        p = (new - old) / old * 100
-        cls = "kpi-up" if p >= 0 else "kpi-down"
-        arrow = "▲" if p >= 0 else "▼"
-        sign = "+" if p >= 0 else ""
-        return f"<span class='{cls}'>{arrow} {sign}{p:.0f}%</span> vs CY25"
-
+    # ── KPI CARDS ─────────────────────────────────────────────────────────────
     c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        st.markdown(f"""
-        <div class='kpi-card'>
-          <div class='kpi-label'>Avg MSRP CY26</div>
-          <div class='kpi-value' style='color:{JEEP_RED}'>AED {k26['avg_price']:,.0f}</div>
-          <div class='kpi-delta'>{delta_html(k26['avg_price'], k25['avg_price'])}</div>
-        </div>""", unsafe_allow_html=True)
-    with c2:
-        st.markdown(f"""
-        <div class='kpi-card'>
-          <div class='kpi-label'>Volume CY26</div>
-          <div class='kpi-value' style='color:{JEEP_RED}'>{k26['total_vol']:,} u</div>
-          <div class='kpi-delta'>{delta_html(k26['total_vol'], k25['total_vol'])}</div>
-        </div>""", unsafe_allow_html=True)
-    with c3:
-        st.markdown(f"""
-        <div class='kpi-card'>
-          <div class='kpi-label'>Avg Unit Margin CY26</div>
-          <div class='kpi-value' style='color:{JEEP_RED}'>USD {k26['avg_margin']:,.0f}</div>
-          <div class='kpi-delta'>{delta_html(k26['avg_margin'], k25['avg_margin'])}</div>
-        </div>""", unsafe_allow_html=True)
-    with c4:
-        mp26_M = k26["mass_profit"] / 1e6
-        mp25_M = k25["mass_profit"] / 1e6
-        st.markdown(f"""
-        <div class='kpi-card kpi-hero'>
-          <div class='kpi-label'>💰 Mass Profit CY26</div>
-          <div class='kpi-value' style='color:{JEEP_RED}'>USD {mp26_M:.2f}M</div>
-          <div class='kpi-delta'>{delta_html(mp26_M, mp25_M)}</div>
-        </div>""", unsafe_allow_html=True)
+    cards = [
+        (c1, "Avg MSRP CY26",        k26["avg_price"],        k25["avg_price"],
+         f"AED {k26['avg_price']:,.0f}",        f"AED {k25['avg_price']:,.0f}",        ""),
+        (c2, "Volume CY26",           k26["total_vol"],         k25["total_vol"],
+         f"{k26['total_vol']:,} u",              f"{k25['total_vol']:,} u",              ""),
+        (c3, "Avg Unit Margin CY26",  k26["avg_margin"],        k25["avg_margin"],
+         f"USD {k26['avg_margin']:,.0f}",        f"USD {k25['avg_margin']:,.0f}",        ""),
+        (c4, "💰 Mass Profit CY26",   k26["mass_profit"]/1e6,  k25["mass_profit"]/1e6,
+         f"USD {k26['mass_profit']/1e6:.2f}M",  f"USD {k25['mass_profit']/1e6:.2f}M",  "kpi-hero"),
+    ]
+    for col, label, v26, v25, fmt26, fmt25, extra in cards:
+        col.markdown(
+            f"<div class='kpi-card {extra}'>"
+            f"<div class='kpi-label'>{label}</div>"
+            f"<div class='kpi-value' style='color:{JEEP_RED}'>{fmt26}</div>"
+            f"<div class='kpi-delta'>{delta_html(v26, v25)}</div>"
+            f"<div class='kpi-delta'>CY25: {fmt25}</div>"
+            f"</div>", unsafe_allow_html=True)
 
-    st.markdown("<div style='margin:20px 0'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='margin:16px 0'></div>", unsafe_allow_html=True)
 
-    # ── Bubble Chart ──
-    st.plotly_chart(bubble_chart(gc25_df, gc26_df, comp_df),
+    # ── BUBBLE CHART ──────────────────────────────────────────────────────────
+    st.plotly_chart(bubble_chart(gc25_df, gc26_rows, comp_df),
                     use_container_width=True, config={"displayModeBar": False})
 
     st.markdown("---")
 
-    # ── KPI Bar Chart ──
-    st.markdown(f"<span style='color:{TEXT_CLR}; font-size:1em; font-weight:600'>Mass Profit Scenario · CY25 vs CY26</span>",
-                unsafe_allow_html=True)
-    st.plotly_chart(kpi_bar_chart(k25, k26),
-                    use_container_width=True, config={"displayModeBar": False})
+    # ── PER-TRIM BARS + AGGREGATE BARS ────────────────────────────────────────
+    left, right = st.columns([6, 4])
+    with left:
+        st.markdown("<div class='section-title'>Per-Trim Comparison</div>", unsafe_allow_html=True)
+        st.plotly_chart(trim_bar_chart(gc25_df, gc26_rows),
+                        use_container_width=True, config={"displayModeBar": False})
+    with right:
+        st.markdown("<div class='section-title'>Aggregate · CY25 vs CY26</div>", unsafe_allow_html=True)
+        st.plotly_chart(agg_bar_chart(k25, k26),
+                        use_container_width=True, config={"displayModeBar": False})
 
     st.markdown("---")
 
-    # ── Trim Detail Table ──
-    st.markdown(f"<span style='color:{TEXT_CLR}; font-size:1em; font-weight:600'>Grand Cherokee · Trim Detail</span>",
+    # ── DETAIL TABLE ──────────────────────────────────────────────────────────
+    st.markdown("<div class='section-title'>Grand Cherokee · Full Trim Detail</div>",
                 unsafe_allow_html=True)
-    st.plotly_chart(trim_table(gc25_df, gc26_df, k25, k26),
+    st.plotly_chart(detail_table(gc25_df, gc26_rows, k25, k26),
                     use_container_width=True, config={"displayModeBar": False})
 
 
